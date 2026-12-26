@@ -326,7 +326,7 @@ function drawB(keep){const it=B.it,m=get(it.pid),u=unit(it),pz=isPz(m),ed=ordOf(
 const L=pz?`<div class="PZ">${pzImg(it.rec)}</div>`:[...ORD].reverse().map(k=>Array.from({length:it.rec[k]||0},(_,i)=>`<div class="L ${i>=(B.prev[k]||0)?"in":""}">${svg(k)}</div>`).join("")).join("");
 show(head(B.idx>=0?(pz?"Editar pizza":"Editar lanche"):(pz?"Monte a sua pizza":"Monte o seu lanche"),B.idx>=0?"bback":"close",B.idx>=0?"←":"✕")+`<div class="bg"><div class="picks" aria-label="Escolha o sabor">${M.filter(x=>x.r&&isPz(x)==pz).map(x=>`<button class="pick ${x.id==it.pid?"on":""}" data-a="pick" data-id="${x.id}">${stack(x.r,"mini")}<span>${x.n}<small>${R(x.p)}</small></span></button>`).join("")}</div>
 <div class="stage${pz?" pzst":""}" aria-live="polite">${L}</div>
-<div class="pnl"><b>${m.n}</b> <small>base ${R(m.p)}</small>${ed.map(k=>{const b=m.r[k]||0,q=it.rec[k]||0,tg=q==0&&b?"removido":q>b?`+${q-b} extra`:q<b&&b?"menos":"";
+<div class="pnl">${pz?"":'<button type="button" class="btn arb" data-a="ar">Ver o lanche 3D na minha mesa</button>'}<b>${m.n}</b> <small>base ${R(m.p)}</small>${ed.map(k=>{const b=m.r[k]||0,q=it.rec[k]||0,tg=q==0&&b?"removido":q>b?`+${q-b} extra`:q<b&&b?"menos":"";
 return `<div class="ir"><span class="ii">${svg(k)}</span><div class="nm"><b>${ING[k].n}</b>${tg?`<span class="tag">${tg}</span>`:""}<br><small>${b?"Padrão · adicional ":"Adicional "}${R(ING[k].p)}</small></div><div class="st"><button data-a="dec" data-k="${k}" aria-label="Menos ${ING[k].n}" ${q<=(k=="car"?1:0)?"disabled":""}>−</button><i>${q}</i><button data-a="inc" data-k="${k}" aria-label="Mais ${ING[k].n}" ${q>=MAX?"disabled":""}>+</button></div></div>`}).join("")}
 <label style="margin-top:10px">Observações<textarea id="bo" maxlength="140" placeholder="${pz?"Ex.: bem assada, sem orégano":"Ex.: ponto da carne, sem maionese"}">${esc(it.obs||"")}</textarea></label></div></div>
 <div class="ft"><div class="st"><button data-a="bm" aria-label="Menos ${um(m)}" ${it.qty<2?"disabled":""}>−</button><i>${it.qty}</i><button data-a="bp" aria-label="Mais ${um(m)}">+</button></div><button class="btn" data-a="bsave">${B.idx>=0?"Salvar alterações":"Adicionar"} · ${R(u*it.qty)}</button></div>`,keep);if(pz)pzMount(B.prev);B.prev={...it.rec}}
@@ -470,4 +470,55 @@ cv.onpointermove=e=>{if(!drag)return;g.rotation.y+=(e.clientX-drag[0])*.01;tilt=
 catch(e){cv.outerHTML=m.e}}
 act.v3d=v3d;act.v3add=d=>{act.add(d);closeM()};
 renderMenu();bar();
-</script></body></html>
+</script><style>
+.arb{width:100%;margin-bottom:14px}
+#ar{position:fixed;inset:0;z-index:99;background:#281a13;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#ar model-viewer{flex:1;width:100%;min-height:0;--poster-color:transparent}
+#ar p{margin:0;padding:12px 18px;text-align:center;font-size:14px}
+#ar .arx{align-self:flex-end;margin:10px;width:44px;height:44px;border:0;border-radius:50%;font-size:20px;background:#fff;color:#281a13}
+#ar .argo{position:absolute;left:18px;right:18px;bottom:16px;padding:15px;border:0;border-radius:14px;font:700 16px inherit;background:#ffb300;color:#281a13}
+</style>
+<script>
+/* Lanche 3D em realidade aumentada. Medidas em metros: 1 = 1 m. Ajuste AR_D ao diâmetro real do pão. */
+const AR_D=.11;
+const arLoad=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.appendChild(s)});
+function arBurger(rec){const T=THREE,g=new T.Group(),R=AR_D/2;let y=0;
+const mat=c=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.8,metalness:0});
+const add=(geo,c,px,py,pz)=>{const m=new T.Mesh(geo,mat(c));m.position.set(px||0,py,pz||0);g.add(m);return m};
+const disc=(r,h,c,wave,n)=>{const G=new T.CylinderGeometry(r,r,h,n||48,1),p=G.attributes.position;
+ if(wave)for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=Math.hypot(x,z)/r,a=Math.atan2(z,x);p.setY(i,p.getY(i)+Math.sin(a*9)*wave*d)}
+ G.computeVertexNormals();return add(G,c,0,y+h/2)};
+const ring=(n,d,f)=>{for(let i=0;i<n;i++){const a=i/n*6.2832+.4;f(Math.cos(a)*d,Math.sin(a)*d,a)}};
+const make={
+ pb:()=>{disc(R*.96,.016,'#d98a3d');y+=.016},
+ car:()=>{disc(R*1.02,.015,'#5a3022',.0008,24);y+=.015},
+ que:()=>{const m=add(new T.BoxGeometry(R*1.65,.003,R*1.65),'#ffc531',0,y+.0015);m.rotation.y=y*90;y+=.003},
+ alf:()=>{disc(R*1.12,.003,'#5fb844',.004);y+=.006},
+ tom:()=>{ring(3,R*.42,(x,z)=>add(new T.CylinderGeometry(R*.5,R*.5,.006,32),'#e5412d',x,y+.003+(x>0?.0004:0),z));y+=.0065},
+ ceb:()=>{ring(4,R*.4,(x,z,a)=>{const m=add(new T.TorusGeometry(R*.38,.0018,8,32),'#c9a0dc',x,y+.0022+a*.0001,z);m.rotation.x=1.5708});y+=.0045},
+ pic:()=>{ring(5,R*.55,(x,z)=>add(new T.CylinderGeometry(R*.24,R*.24,.004,24),'#7fae3a',x,y+.002,z));y+=.0045},
+ ovo:()=>{disc(R*.92,.004,'#fff8ec',.0012);const m=add(new T.SphereGeometry(R*.32,32,16),'#ffb300',0,y+.004);m.scale.y=.55;y+=.01},
+ bac:()=>{[-.45,0,.45].forEach(k=>{const G=new T.BoxGeometry(R*2.1,.0025,R*.36,24,1,1),p=G.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+Math.sin(p.getX(i)*260)*.0018);G.computeVertexNormals();add(G,'#c8402f',0,y+.0033,k*R)});y+=.0065},
+ pt:()=>{const h=.033,G=new T.SphereGeometry(R,48,20,0,6.2832,0,1.5708);G.scale(1,h/R,1);add(G,'#d98a3d',0,y);
+  add(new T.CircleGeometry(R,48),'#e9b36a',0,y).rotation.x=1.5708;
+  for(let i=0;i<60;i++){const d=Math.sqrt((i+.5)/60)*R*.75,a=i*2.4;const m=add(new T.SphereGeometry(.0017,8,6),'#fbe7b5',Math.cos(a)*d,y+h*Math.sqrt(1-d*d/R/R),Math.sin(a)*d);m.scale.y=.5}y+=h}};
+[...ORD].reverse().forEach(k=>{for(let i=0;i<(rec[k]||0);i++)make[k]()});return g}
+let arURL=null;
+function arClose(){const e=document.getElementById('ar');if(e)e.remove();if(arURL)URL.revokeObjectURL(arURL);arURL=null}
+act.ar=async()=>{const rec={...B.it.rec},name=get(B.it.pid).n;arClose();
+ const w=document.createElement('div');w.id='ar';w.setAttribute('role','dialog');w.innerHTML='<button class="arx" aria-label="Fechar">✕</button><p>Preparando o seu lanche…</p>';
+ document.body.appendChild(w);w.querySelector('.arx').onclick=arClose;const msg=w.querySelector('p');
+ try{await arLoad('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js');
+  await arLoad('https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer-umd.min.js');
+  const glb=await new Promise(ok=>new THREE.GLTFExporter().parse(arBurger(rec),ok,{binary:true}));
+  if(!w.isConnected)return;
+  arURL=URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'}));
+  const v=document.createElement('model-viewer');
+  Object.entries({src:arURL,alt:name+' em 3D',ar:'','ar-modes':'webxr quick-look','ar-scale':'fixed','camera-controls':'','camera-orbit':'0deg 70deg auto','shadow-intensity':'1'}).forEach(([k,x])=>v.setAttribute(k,x));
+  v.innerHTML='<button slot="ar-button" class="argo">Abrir a câmera</button>';
+  w.insertBefore(v,msg);msg.textContent='Toque em “Abrir a câmera” e aponte para a mesa. O lanche aparece em tamanho real.';
+  v.addEventListener('load',()=>{if(!v.canActivateAR)msg.textContent='Este aparelho ou navegador não abre a câmera em realidade aumentada. Gire o lanche com o dedo, ou teste no Chrome (Android) ou Safari (iPhone).'});
+  v.addEventListener('ar-status',e=>{if(e.detail.status=='failed')msg.textContent='Não foi possível abrir a câmera. Verifique a permissão e tente de novo.'});
+ }catch(e){msg.textContent='Não foi possível carregar o 3D. Verifique a internet e tente de novo.'}};
+</script>
+</body></html>
